@@ -43,7 +43,7 @@
 (use-package tree-sitter
   :ensure t
   :config
-  (require 'tree-sitter-langs)
+  ;; (require 'tree-sitter-langs)
   (global-tree-sitter-mode)
   (add-hook 'tree-sitter-after-on-hook #'tree-sitter-hl-mode))
 
@@ -409,29 +409,29 @@
 
 
 ;; common lisp
-(add-hook 'after-init-hook
-		  (lambda ()
-			(load (expand-file-name "~/.quicklisp/slime-helper.el"))))
+;;(add-hook 'after-init-hook
+;;		  (lambda ()
+;;			(load (expand-file-name "~/.quicklisp/slime-helper.el"))))
 ;; Replace "sbcl" with the path to your implementation
-(setq inferior-lisp-program "/usr/bin/sbcl")
-(use-package slime
-  :ensure t
-  :bind ("C-c C-z" . slime)
-  :config
-  (setq inferior-lisp-program "/usr/bin/sbcl")
-  (slime-setup '(slime-fancy slime-banner slime-quicklisp slime-asdf))
-  (add-hook 'slime-mode-hook 'turn-on-smartparens-strict-mode)
-  (add-hook 'slime-mode-hook #'rainbow-delimiters-mode)
-  (add-hook 'slime-mode-hook #'aggressive-indent-mode)
-  (add-hook 'slime-mode-hook #'show-paren-mode)
-  (add-hook 'slime-mode-hook #'projectile-mode)
-  (add-hook 'slime-mode-hook #'hl-todo-mode)
-  (add-hook 'slime-mode-hook #'outline-minor-mode)
-  ;; repl
-  (add-hook 'slime-repl-mode-hook 'turn-on-smartparens-strict-mode)
-  (add-hook 'slime-repl-mode-hook #'rainbow-delimiters-mode)
-  (add-hook 'slime-repl-mode-hook #'aggressive-indent-mode)
-  (add-hook 'slime-repl-mode-hook #'show-paren-mode))
+;;(setq inferior-lisp-program "/usr/bin/sbcl")
+;;(use-package slime
+;;  :ensure t
+;;  :bind ("C-c C-z" . slime)
+;;  :config
+;;  (setq inferior-lisp-program "/usr/bin/sbcl")
+;;  (slime-setup '(slime-fancy slime-banner slime-quicklisp slime-asdf))
+;;  (add-hook 'slime-mode-hook 'turn-on-smartparens-strict-mode)
+;;  (add-hook 'slime-mode-hook #'rainbow-delimiters-mode)
+;;  (add-hook 'slime-mode-hook #'aggressive-indent-mode)
+;;  (add-hook 'slime-mode-hook #'show-paren-mode)
+;;  (add-hook 'slime-mode-hook #'projectile-mode)
+;;  (add-hook 'slime-mode-hook #'hl-todo-mode)
+;;  (add-hook 'slime-mode-hook #'outline-minor-mode)
+;;  ;; repl
+;;  (add-hook 'slime-repl-mode-hook 'turn-on-smartparens-strict-mode)
+;;  (add-hook 'slime-repl-mode-hook #'rainbow-delimiters-mode)
+;;  (add-hook 'slime-repl-mode-hook #'aggressive-indent-mode)
+;;  (add-hook 'slime-repl-mode-hook #'show-paren-mode))
 
 ;; erlang mode
 
@@ -615,24 +615,24 @@
 
 ;; OCaml
 ;; Major mode for OCaml programming
-(use-package tuareg
-  :ensure t
-  :mode (("\\.ocamlinit\\'" . tuareg-mode)))
+;;(use-package tuareg
+;;  :ensure t
+;;  :mode (("\\.ocamlinit\\'" . tuareg-mode)))
 
 ;; Major mode for editing Dune project files
-(use-package dune
-  :ensure t)
+;;(use-package dune
+;;  :ensure t)
 
 ;; Merlin provides advanced IDE features
 ;; requires:
 ;;   opam install merlin
-(use-package merlin
-  :ensure t
-  :config
-  (add-hook 'tuareg-mode-hook #'merlin-mode)
-  (add-hook 'merlin-mode-hook #'company-mode)
-  ;; we're using flycheck instead
-  (setq merlin-error-after-save nil))
+;;(use-package merlin
+;;  :ensure t
+;;  :config
+;;  (add-hook 'tuareg-mode-hook #'merlin-mode)
+;;  (add-hook 'merlin-mode-hook #'company-mode)
+;;  ;; we're using flycheck instead
+;;  (setq merlin-error-after-save nil))
 
 (use-package merlin-eldoc
   :ensure t
