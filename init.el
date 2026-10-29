@@ -100,8 +100,7 @@
   (org-babel-do-load-languages
     'org-babel-load-languages
     '(;; (d2 . t)
-      (mermaid . t)))
-  )
+      (mermaid . t))))
 
 ;;;
 ;; straight.el
@@ -144,11 +143,7 @@
 (setq user-emacs-directory (expand-file-name "~/.emacs.d/cache/")
       url-history-file (expand-file-name "url/history" user-emacs-directory))
 
-;; Use no-littering to automatically set common paths to the new user-emacs-directory
-(use-package no-littering
-  :ensure t)
-
-;; Keep customization settings in a temporary file (thanks Ambrevar!)
+;; Keep customization settings in a temporary file
 (setq custom-file
       (if (boundp 'server-socket-dir)
           (expand-file-name "custom.el" server-socket-dir)
@@ -232,12 +227,8 @@
 ;; removing 1 space at a time.
 (setq backward-delete-char-untabify-method 'hungry)
 
-;; linum mode for all files
-;; (add-hook 'text-mode-hook 'linum-mode)
-;; (add-hook 'prog-mode-hook 'linum-mode)
-
-(use-package ibuffer
-  :bind ("C-x C-b" . ibuffer))
+;; (use-package ibuffer
+;;   :bind ("C-x C-b" . ibuffer))
 
 (use-package ibuffer-projectile
   :after ibuffer
@@ -254,14 +245,6 @@
 (dolist (buffer *protected-buffers*)
   (with-current-buffer buffer
     (emacs-lock-mode 'kill)))
-
-;; (defun my/protected-buffers ()
-;;   "Protects some buffers from being killed."
-;;   (dolist (buffer *protected-buffers*)
-;;     (with-current-buffer buffer
-;;       (emacs-lock-mode 'kill))))
-
-;; (add-hook 'after-init-hook #'my/protected-buffers)
 
 (use-package unicode-fonts
   :ensure t
@@ -281,13 +264,6 @@
 (use-package doom-themes
   :ensure t
   :preface
-  ;; (defun my-init-theme (&optional _frame)
-  ;; 	)
-  
-  ;; (defun my-reload-theme-in-daemon (frame)
-  ;; 	(when (or (daemonp) (not (display-graphic-p)))
-  ;;     (with-selected-frame frame
-  ;; 		(run-with-timer 0.1 nil #'my-init-theme))))
   :config
   (setq doom-themes-enable-bold nil  ; if nil, bold is universally disabled
 		doom-themes-enable-italic t) ; if nil, italics is universally disabled
@@ -302,11 +278,7 @@
     (set-face-attribute 'mode-line          nil :box        nil)
     (set-face-attribute 'mode-line-inactive nil :box        nil)
     (set-face-attribute 'mode-line          nil :height     pvik-modeline-active-font-height) ;; defined in private.el
-    (set-face-attribute 'mode-line-inactive nil :height     pvik-modeline-inactive-font-height)
-    ;; (set-face-attribute 'mode-line          nil :foreground "#bbc2cf")
-    ;; (set-face-attribute 'mode-line          nil :background "#2257A0")
-    ;; (set-face-attribute 'mode-line-inactive nil :background "#21242b")
-    )
+    (set-face-attribute 'mode-line-inactive nil :height     pvik-modeline-inactive-font-height))
   (set-face-attribute 'default nil :height pvik-default-font-height)
   (diminish 'flycheck-mode)
   (diminish 'purpose-mode)
@@ -323,10 +295,6 @@
   (diminish 'auto-highlight-symbol-mode)
   (diminish 'aggressive-indent-mode)
   (diminish 'clj-refactor-mode)
-
-  ;; (add-hook 'after-make-frame-functions #'my-init-theme)
-  ;; (add-hook 'after-make-frame-functions #'my-reload-theme-in-daemon)
-  
   ;; for GUI sessions
   ;; (my-init-theme)
   (set-face-attribute 'default nil :height pvik-default-font-height))
@@ -407,25 +375,11 @@
   :config
   (helm-projectile-on))
 
-;; helm-tramp
-;; (use-package helm-tramp
-;;   :ensure t
-;;   :config
-;;   (add-hook 'helm-tramp-pre-command-hook (lambda () (global-aggressive-indent-mode 0)
-;; 					    (projectile-mode 0)))
-;;   (add-hook 'helm-tramp-quit-hook (lambda () (global-aggressive-indent-mode 1)
-;; 				     (projectile-mode 1))))
-
 (use-package exec-path-from-shell
   :ensure t
   :config
   (when (memq window-system '(mac ns x))
     (exec-path-from-shell-initialize)))
-
-;; (use-package neotree
-;;   :ensure t
-;;   :config
-;;   (global-set-key (kbd "C-c n") #'neotree-toggle))
 
 (use-package treemacs
   :ensure t
@@ -457,11 +411,6 @@
   :config
   (setq ob-mermaid-cli-path "/usr/bin/mmdc"))
 
-;; (use-package ob-d2
-;;   :ensure t
-;;   :config
-;;   (setq ob-d2-cli-path "/usr/bin/d2"))
-
 ;; magit
 (use-package magit
   :ensure t
@@ -490,40 +439,12 @@
   :ensure t
   :defer t)
 
-;; plantuml mode
-(use-package plantuml-mode
-  :ensure t
-  :defer t
-  :mode "\\.puml\\'"
-  :config
-  (setq plantuml-jar-path "/usr/share/java/plantuml/plantuml.jar")
-  (setq plantuml-default-exec-mode 'jar))
-(use-package flycheck-plantuml
-  :ensure t
-  :defer t
-  :after flycheck
-  :config
-  (with-eval-after-load 'flycheck
-	(add-hook 'flycheck-mode-hook #'flycheck-plantuml-setup)))
-
-;; d2 lang mode
-(use-package d2-mode
-  :ensure t
-  :defer t
-  :mode "\\.d2\\'"
-  :config
-  ;; (setq plantuml-jar-path "/usr/share/java/plantuml/plantuml.jar")
-  ;; (setq plantuml-default-exec-mode 'jar)
-  )
-
 ;; Data modes
 ;; ==========
 
 (use-package json-mode
   :mode "\\.json\\'")
 
-;; (use-package nxml
-;;   :ensure t)
 (use-package toml-mode
   :ensure t
   :mode "\\.toml\\'")
@@ -564,17 +485,6 @@
   (ispell-word))
 (global-set-key (kbd "M-<f8>") 'flyspell-check-next-highlighted-word)
 
-;; eshell
-;; (add-hook 'eshell-mode-hook
-;;           (lambda ()
-;;             (setenv "TERM" "xterm-256color")))
-;; (add-hook 'eshell-before-prompt-hook (setq xterm-color-preserve-properties t))
-;; (setq eshell-output-filter-functions ())
-;; (setq eshell-output-filter-functions
-;;       (remove 'eshell-handle-ansi-color eshell-output-filter-functions))
-;; (setq eshell-preoutput-filter-functions ())
-;; (add-to-list 'eshell-preoutput-filter-functions 'xterm-color-filter)
-
 ;; Desktop
 (desktop-save-mode 1)
 (setq desktop-path '("~/.emacs.d/cache/"))
@@ -606,12 +516,6 @@
 (pvik-keys-minor-mode 1)
 
 ;;;
-;; Frames
-;;;
-;; (require 'frames)
-;; (pvik/split-windows)
-
-;;;
 ;; osx
 ;;;
 (if pvik-is-osx
@@ -633,6 +537,3 @@
 (setq gc-cons-threshold gc-cons-threshold-orig)
 
 ;;; init.el ends here
-;; ## added by OPAM user-setup for emacs / base ## 56ab50dc8996d2bb95e7856a6eddb17b ## you can edit, but keep this line
-;; (require 'opam-user-setup "~/.emacs.d/opam-user-setup.el")
-;; ## end of OPAM user-setup addition for emacs / base ## keep this line

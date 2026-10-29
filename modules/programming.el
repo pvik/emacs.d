@@ -15,31 +15,6 @@
 (use-package aggressive-indent
   :ensure t)
 
-;; tree sitter
-;; below not needed install tree-sitter-langs package
-;; (setq treesit-language-source-alist
-;;    '((bash "https://github.com/tree-sitter/tree-sitter-bash")
-;;      (cmake "https://github.com/uyha/tree-sitter-cmake")
-;;      (css "https://github.com/tree-sitter/tree-sitter-css")
-;;      (elisp "https://github.com/Wilfred/tree-sitter-elisp")
-;;      (go "https://github.com/tree-sitter/tree-sitter-go")
-;; 	 (heex "https://github.com/phoenixframework/tree-sitter-heex")
-;;      (elixir "https://github.com/elixir-lang/tree-sitter-elixir")
-;;      (html "https://github.com/tree-sitter/tree-sitter-html")
-;;      (javascript "https://github.com/tree-sitter/tree-sitter-javascript" "master" "src")
-;;      (json "https://github.com/tree-sitter/tree-sitter-json")
-;;      (make "https://github.com/alemuller/tree-sitter-make")
-;;      (markdown "https://github.com/ikatyang/tree-sitter-markdown")
-;;      (python "https://github.com/tree-sitter/tree-sitter-python")
-;;      (toml "https://github.com/tree-sitter/tree-sitter-toml")
-;;      (tsx "https://github.com/tree-sitter/tree-sitter-typescript" "master" "tsx/src")
-;;      (typescript "https://github.com/tree-sitter/tree-sitter-typescript" "master" "typescript/src")
-;;      (yaml "https://github.com/ikatyang/tree-sitter-yaml")))
-
-;; (use-package tree-sitter-langs
-;;   :ensure t
-;;   )
-
 (use-package tree-sitter
   :ensure t
   :config
@@ -71,18 +46,6 @@
   :after flycheck
   :init
   (setq flycheck-display-errors-function #'flycheck-pos-tip-error-messages))
-
-;; folding
-;; (use-package outline-magic
-;;   :ensure t
-;;   :config
-;;   (add-hook 'outline-mode-hook
-;;             (lambda ()
-;;               (require 'outline-cycle)))
-;;   (add-hook 'outline-minor-mode-hook
-;;             (lambda ()
-;;               (require 'outline-magic)
-;;               (define-key outline-minor-mode-map  (kbd "<C-tab>") 'outline-cycle))))
 
 ;; hl-todo
 (use-package hl-todo
@@ -251,65 +214,8 @@
   :hook (python-mode . (lambda ()
                           (require 'lsp-pyright)
                           (lsp-deferred))))  ; or lsp
-;; ;; eglot
-;; ; Open python files in tree-sitter mode.
-;; (add-to-list 'major-mode-remap-alist '(python-mode . python-ts-mode))
-
-;; (use-package eglot
-;;   :ensure t
-;;   :defer t
-;;   :bind (:map eglot-mode-map
-;;               ("C-c C-d" . eldoc)
-;;               ("C-c C-e" . eglot-rename)
-;;               ("C-c C-o" . python-sort-imports)
-;;               ("C-c C-f" . eglot-format-buffer))
-;;   :hook ((python-ts-mode . eglot-ensure)
-;;          (python-ts-mode . flyspell-prog-mode)
-;;          (python-ts-mode . superword-mode)
-;;          (python-ts-mode . hs-minor-mode)
-;;          (python-ts-mode . (lambda () (set-fill-column 88))))
-;;   :config
-;;   (setq-default eglot-workspace-configuration
-;;                 '((:pylsp . (:configurationSources ["flake8"]
-;;                              :plugins (
-;;                                        :pycodestyle (:enabled :json-false)
-;;                                        :mccabe (:enabled :json-false)
-;;                                        :pyflakes (:enabled :json-false)
-;;                                        :flake8 (:enabled :json-false
-;;                                                 :maxLineLength 88)
-;;                                        :ruff (:enabled t
-;;                                               :lineLength 88)
-;;                                        :pydocstyle (:enabled t
-;;                                                     :convention "numpy")
-;;                                        :yapf (:enabled :json-false)
-;;                                        :autopep8 (:enabled :json-false)
-;;                                        :black (:enabled t
-;;                                                :line_length 88
-;;                                                :cache_config t)))))))
-
-;; (use-package elpy
-;;   :ensure t
-;;   :init
-;;   (elpy-enable))
-
-;; (use-package lsp-pyright
-;;   :ensure t
-;;   :custom (lsp-pyright-langserver-command "pyright") ;; or basedpyright
-;;   :hook (python-mode . (lambda ()
-;;                           (require 'lsp-pyright)
-;;                           (lsp-deferred))))  ; or lsp
-
-;; C/C++
-;; make sure ccls package is installed on host OS
-(use-package ccls
-  :ensure t
-  :hook ((c-mode c++-mode objc-mode cuda-mode) .
-         (lambda () (require 'ccls) (lsp)))
-  :config
-  (setq ccls-executable "/usr/bin/ccls"))
 
 ;; Rust Mode
-
 (use-package rust-mode
   :ensure t
   :mode "\\.rs\\'"
@@ -477,13 +383,6 @@
   :config
   (add-hook 'elixir-mode-hook 'elixir-save-hooks))
 
-;; eglot
-;; (use-package eglot
-;;  :ensure nil
-;;  :config
-;;  (add-to-list 'eglot-server-programs '(elixir-ts-mode "/usr/lib/elixir-ls/language_server.sh"))
-;;  (add-to-list 'eglot-server-programs '(elixir-mode "/usr/lib/elixir-ls/language_server.sh")))
-
 ;; elixir mode
 (use-package elixir-ts-mode
   :ensure t
@@ -579,13 +478,6 @@
   (add-hook 'janet-mode-hook #'hl-todo-mode)
   (add-hook 'janet-mode-hook #'outline-minor-mode))
 
-;; (straight-use-package
-;;  '(ijanet
-;;    :type git
-;;    :host github
-;;    :repo "serialdev/ijanet-mode"
-;;    ))
-
 ;; Fennel
 (use-package fennel-mode
   :ensure t
@@ -634,33 +526,33 @@
 ;;  ;; we're using flycheck instead
 ;;  (setq merlin-error-after-save nil))
 
-(use-package merlin-eldoc
-  :ensure t
-  :hook ((tuareg-mode) . merlin-eldoc-setup))
+;; (use-package merlin-eldoc
+;;   :ensure t
+;;   :hook ((tuareg-mode) . merlin-eldoc-setup))
 
-;; This uses Merlin internally
-(use-package flycheck-ocaml
-  :ensure t
-  :config
-  (flycheck-ocaml-setup))
+;; ;; This uses Merlin internally
+;; (use-package flycheck-ocaml
+;;   :ensure t
+;;   :config
+;;   (flycheck-ocaml-setup))
 
 ;; utop configuration
 ;; requires:
 ;;   opam install utop
-(use-package utop
-  :ensure t
-  :config
-  (add-hook 'tuareg-mode-hook #'utop-minor-mode))
+;; (use-package utop
+;;   :ensure t
+;;   :config
+;;   (add-hook 'tuareg-mode-hook #'utop-minor-mode))
 
 ;; ocaml lsp-server
 ;; requires:
 ;;   opam install ocaml-lsp-server ocamlformat
-(use-package ocaml-eglot
-  :ensure t
-  :after tuareg
-  :hook
-  (tuareg-mode . ocaml-eglot)
-  (ocaml-eglot . eglot-ensure))
+;; (use-package ocaml-eglot
+;;   :ensure t
+;;   :after tuareg
+;;   :hook
+;;   (tuareg-mode . ocaml-eglot)
+;;   (ocaml-eglot . eglot-ensure))
 
 ;;; Frontend / Javascript
 
