@@ -178,30 +178,63 @@
 ;;   :config
 ;;   (push 'company-lsp company-backends))
 
+;;;
+;; eglot - built-in LSP client (Emacs 29+)
+;; Used for: Go (gopls), Clojure (clojure-lsp)
+;;;
+
+(use-package eglot
+  :commands (eglot eglot-ensure)
+  :preface
+  (defun pvik-eglot-format-on-save ()
+	"Organize imports and format the current buffer via its language server."
+	(when (eglot-managed-p)
+	  ;; errors with \"No code actions here\" when imports are already tidy;
+	  ;; don't let that abort the save
+	  (ignore-errors (call-interactively #'eglot-code-action-organize-imports))
+	  (eglot-format-buffer)))
+  :bind (:map eglot-mode-map
+			  ("C-c l a" . eglot-code-actions)
+			  ("C-c l r" . eglot-rename)
+			  ("C-c l f" . eglot-format-buffer)
+			  ("C-c l o" . eglot-code-action-organize-imports)
+			  ("C-c l i" . eglot-find-implementation)
+			  ("C-c l t" . eglot-find-typeDefinition)
+			  ("C-c l d" . eldoc-doc-buffer)
+			  ("C-c l R" . eglot-reconnect)
+			  ("C-c l q" . eglot-shutdown))
+  :custom
+  (eglot-autoshutdown t)        ; stop the server when its last buffer is killed
+  (eglot-extend-to-xref t)      ; keep LSP active in files reached via M-. (stdlib, deps)
+  (eglot-events-buffer-config '(:size 0 :format full)) ; no JSON-RPC logging, faster
+  :config
+  (setq-default eglot-workspace-configuration
+				'(:gopls (:staticcheck t
+						  :completeUnimported t))))
+
+;; Show eglot diagnostics through flycheck (global-flycheck-mode is on) instead
+;; of flymake, so there's one diagnostics UI and no duplicate errors.
+(use-package flycheck-eglot
+  :ensure t
+  :after (flycheck eglot)
+  :config
+  (global-flycheck-eglot-mode 1))
+
 ;; go mode
 (use-package go-mode
   :ensure t
   :mode "\\.go\\'"
   :hook
-  (go-mode . lsp-deferred)
+  ((go-mode . eglot-ensure)
+   (go-mode . my-go-mode-hook))
   :preface
   (defun my-go-mode-hook ()
 	(go-projectile-set-gopath)
-	;; (local-set-key (kbd "M-*") 'pop-tag-mark)
-	)
-  (defun lsp-go-install-save-hooks ()
-	"Set up before-save hooks to format buffer and add/delete imports.
-     Make sure you don't have other gofmt/goimports hooks enabled."
-	(add-hook 'before-save-hook #'lsp-format-buffer t t)
-	(add-hook 'before-save-hook #'lsp-organize-imports t t))
+	;; gopls: goimports + gofmt on save
+	(add-hook 'before-save-hook #'pvik-eglot-format-on-save nil t))
   :config
-  ;; (add-hook 'go-mode-hook 'lsp-deferred)
-  (add-to-list 'exec-path "/home/elric/Work/gocode/bin")
-  ;; (add-hook 'before-save-hook 'gofmt-before-save)
-  ;; (local-set-key (kbd "M-.") 'godef-jump)
-  ;; (local-set-key (kbd "M-*") 'pop-tag-mark)
-  (add-hook 'go-mode-hook 'my-go-mode-hook)
-  (add-hook 'go-mode-hook 'lsp-go-install-save-hooks))
+  ;; gopls lives here
+  (add-to-list 'exec-path "/home/elric/Work/gocode/bin"))
 (use-package go-playground
   :ensure t)
 (use-package go-projectile
@@ -406,62 +439,65 @@
   :mode (rx ".gleam" eos))
 
 ;; clojure
+;;   static analysis / navigation / lint: clojure-lsp via eglot
+;;   REPL / eval / runtime docs:          CIDER (M-x cider-jack-in)
+(use-package clojure-mode
+  :ensure t
+  :preface
+  (defun pvik-clojure-mode-setup ()
+	"Per-buffer setup for Clojure, ClojureScript and cljc buffers."
+	(clj-refactor-mode 1)
+	(yas-minor-mode 1) ; for adding require/use/import statements
+	(cljr-add-keybindings-with-prefix "M-RET")
+	;; skip quietly until clojure-lsp is installed
+	(when (executable-find "clojure-lsp")
+	  (eglot-ensure)))
+  :hook
+  ((clojure-mode . turn-on-smartparens-strict-mode)
+   (clojure-mode . rainbow-delimiters-mode)
+   (clojure-mode . aggressive-indent-mode)
+   (clojure-mode . show-paren-mode)
+   (clojure-mode . hl-todo-mode)
+   (clojure-mode . outline-minor-mode)
+   (clojure-mode . cider-mode)
+   (clojure-mode . pvik-clojure-mode-setup))
+  :config
+  (setq clojure-align-forms-automatically t))
+
 (use-package cider
   :ensure t
-  :init
-  (add-hook 'cider-mode-hook 'eldoc-mode)
+  :defer t
+  :hook
+  ((cider-mode . eldoc-mode)
+   (cider-repl-mode . turn-on-smartparens-strict-mode)
+   (cider-repl-mode . rainbow-delimiters-mode))
+  :custom
+  (cider-repl-display-help-banner nil)
+  (cider-repl-history-file (expand-file-name "cider-repl-history" user-emacs-directory))
+  ;; clojure-lsp already shows docs for the symbol at point; CIDER keeps arglists
+  (cider-eldoc-display-for-symbol-at-point nil)
   :config
   ;; (setq nrepl-hide-special-buffers t)
   ;; (setq nrepl-log-messages t)
   ;; (setq cider-repl-use-pretty-printing t)
-  ;; (setq cider-boot-parameters "repl -s watch refresh")
   ;; (setq nrepl-repl-buffer-name-template "*cider-repl (%r%S)")
   )
+
 (use-package helm-cider
   :ensure t
-  :after cider)
-;; (use-package flycheck-clojure
-;;   :ensure t
-;;   :after (flycheck cider)
-;;   :init
-;;   (flycheck-clojure-setup)
-;;   (add-hook 'after-init-hook #'global-flycheck-mode)
-;;   (add-hook 'cider-mode-hook
-;; 	    (lambda () (setq next-error-function #'flycheck-next-error-function))))
-(use-package clj-refactor
-  :ensure t)
-(use-package flycheck-clj-kondo
-  :ensure t)
-(use-package clojure-mode
-  :ensure t
-  :after (smartparens rainbow-delimiters flycheck-clj-kondo cider)
+  :after cider
   :config
-  (setq clojure-align-forms-automatically t)
-  ;;:init
-  ;;(add-to-list 'company-etags-mode 'clojure-mode)
-  (add-hook 'clojure-mode-hook 'turn-on-smartparens-strict-mode)
-  (add-hook 'clojure-mode-hook #'rainbow-delimiters-mode)
-  (add-hook 'clojure-mode-hook #'aggressive-indent-mode)
-  (add-hook 'clojure-mode-hook #'show-paren-mode)
-  (add-hook 'clojure-mode-hook #'projectile-mode)
-  (add-hook 'clojure-mode-hook #'hl-todo-mode)
-  (add-hook 'clojure-mode-hook #'outline-minor-mode)
-  (add-hook 'clojure-mode-hook #'cider-mode)
-  (add-hook 'clojure-mode-hook (lambda ()
-								 (clj-refactor-mode 1)
-								 (helm-cider-mode 1)
-								 (yas-minor-mode 1) ; for adding require/use/import statements
-								 (cljr-add-keybindings-with-prefix "M-RET")
-								 ;; (pdf-occur-global-minor-mode -1)
-								 ;; (tex-pdf-mode -1)
-								 ))
-  (add-hook 'cider-repl-mode-hook 'turn-on-smartparens-strict-mode)
-  (add-hook 'cider-repl-mode-hook (lambda ()
-									(helm-cider-mode 1)
-									;; (pdf-occur-global-minor-mode -1)
-									;; (tex-pdf-mode -1)
-									))
-  (require 'flycheck-clj-kondo))
+  (helm-cider-mode 1))   ; global mode
+
+(use-package clj-refactor
+  :ensure t
+  :defer t)
+
+;; flycheck linting where clojure-lsp isn't running (needs the clj-kondo binary);
+;; in eglot buffers flycheck-eglot uses clojure-lsp's diagnostics (clj-kondo built in)
+(use-package flycheck-clj-kondo
+  :ensure t
+  :after (flycheck clojure-mode))
 
 
 ;; Janet
