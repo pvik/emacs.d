@@ -29,7 +29,6 @@
   (company-selection-wrap-around t)
   :config
   (add-hook 'after-init-hook 'global-company-mode)
-  (setq lsp-completion-provider :capf)
   (setq company-minimum-prefix-length 2
 		company-idle-delay 0.0)) ;; default is 0.2
 (use-package company-web
@@ -64,101 +63,9 @@
   )
 
 ;;;
-;; lsp mode - only Python uses it now; Go, Rust, Elixir and Clojure use eglot
-;;;
-
-(use-package lsp-mode
-  :ensure t
-  :defer t
-  :diminish lsp-mode
-  :commands (lsp lsp-deferred)
-  :config
-  ;; (add-to-list 'lsp-language-id-configuration '(python-mode . "python"))
-  (add-hook 'lsp-mode-hook 'lsp-ui-mode)
-  :custom
-  (lsp-diagnostics-provider :capf)
-  (lsp-headerline-breadcrumb-enable t)
-  (lsp-headerline-breadcrumb-segments '(project file symbols))
-  (lsp-lens-enable nil)
-  ;; (lsp-disabled-clients '((python-mode . pyls)))
-  (lsp-eldoc-render-all t)
-  (lsp-idle-delay 0.6))
-
-;; Optional - provides fancier overlays.
-(use-package lsp-ui
-  :ensure t
-  :defer t
-  :after lsp-mode
-  :commands lsp-ui-mode
-  :custom
-  ;; (setq lsp-ui-doc-delay 1)
-  ;; (setq lsp-ui-sideline-delay 2)
-  (lsp-ui-doc-enable nil)
-  (lsp-ui-doc-header t)
-  ;; (lsp-ui-doc-use-childframe t)
-  (lsp-ui-doc-position 'bottom)
-  ;; (lsp-ui-doc-use-webkit t)
-  (lsp-ui-doc-max-height 120)
-  (lsp-ui-doc-max-height 30)
-  (lsp-ui-sideline-enable t)
-  (lsp-ui-sideline-ignore-duplicate t)
-  (lsp-ui-sideline-show-symbol t)
-  (lsp-ui-sideline-show-diagnostics t)
-  (lsp-ui-sideline-show-code-actions t)
-  (lsp-ui-sideline-code-actions-prefix "⟩")
-  (lsp-ui-sideline-show-hover t)
-  (lsp-ui-sideline-diagnostic-max-line-length 150)
-  (lsp-ui-sideline-delay 1)
-  ;; lsp-ui-imenu
-  (lsp-ui-imenu-enable t)
-  (lsp-ui-imenu-kind-position 'top)
-  ;; lsp-ui-peek
-  ;; (lsp-ui-peek-always-show t)
-  ;; (lsp-ui-peek-enable t)
-  ;; (lsp-ui-peek-peek-height 20)
-  ;; (lsp-ui-peek-list-width 50)
-  ;; (lsp-ui-peek-fontify 'on-demand) ;; never, on-demand, or always
-  :config
-  (setq lsp-enable-symbol-highlighting t)
-  (setq lsp-ui-doc-enable nil)
-  (setq lsp-ui-doc-show-with-cursor nil)
-  (setq lsp-ui-doc-show-with-mouse nil)
-  (setq lsp-lens-enable t)
-  (setq lsp-headerline-breadcrumb-enable t)
-  (setq lsp-ui-sideline-enable t)
-  (setq lsp-modeline-code-actions-enable t)
-  (setq lsp-eldoc-enable-hover t)
-  (setq lsp-modeline-diagnostics-enable t)
-  (setq lsp-signature-auto-activate t) ;; you could manually request them via `lsp-signature-activate`
-  (setq lsp-signature-render-documentation t)
-  (setq lsp-completion-show-detail t)
-  (setq lsp-completion-show-kind t)
-  ;;(fci-mode 0)
-  :preface
-  (defun ladicle/toggle-lsp-ui-doc ()
-	(interactive)
-	(if lsp-ui-doc-mode
-        (progn
-          (lsp-ui-doc-mode -1)
-          (lsp-ui-doc--hide-frame))
-	  (lsp-ui-doc-mode 1)))
-  :bind
-  ("C-c m"   . lsp-ui-imenu)
-  ("C-c d"   . ladicle/toggle-lsp-ui-doc))
-
-;; company-lsp integrates company mode completion with lsp-mode.
-;; completion-at-point also works out of the box but doesn't support snippets.
-;; NOTE company-lsp is deprecated
-;; (use-package company-lsp
-;;   :ensure t
-;;   :commands company-lsp
-;;   :config
-;;   (push 'company-lsp company-backends))
-
-;;;
 ;; eglot - built-in LSP client (Emacs 29+)
-;; Used for: Go (gopls), Rust (rust-analyzer), Elixir (elixir-ls / Expert),
-;;           Clojure (clojure-lsp)
+;; Used for: Go (gopls), Rust (rust-analyzer), Python (ty),
+;;           Elixir (elixir-ls / Expert), Clojure (clojure-lsp)
 ;;;
 
 (use-package eglot
@@ -180,12 +87,19 @@
 			  ("C-c l t" . eglot-find-typeDefinition)
 			  ("C-c l d" . eldoc-doc-buffer)
 			  ("C-c l R" . eglot-reconnect)
-			  ("C-c l q" . eglot-shutdown))
+			  ("C-c l q" . eglot-shutdown)
+			  ;; carried over from lsp-ui
+			  ("C-c m"   . helm-imenu)       ; symbols in buffer (eglot feeds imenu)
+			  ("C-c d"   . eldoc-doc-buffer)) ; docs for thing at point
   :custom
   (eglot-autoshutdown t)        ; stop the server when its last buffer is killed
   (eglot-extend-to-xref t)      ; keep LSP active in files reached via M-. (stdlib, deps)
   (eglot-events-buffer-config '(:size 0 :format full)) ; no JSON-RPC logging, faster
   :config
+  ;; Python: ty (Astral, Rust). eglot's default list would try pylsp and
+  ;; pyright first.
+  (add-to-list 'eglot-server-programs
+			   '((python-mode python-ts-mode) . ("ty" "server")))
   ;; Elixir: use whichever server is installed (eglot's default only knows
   ;; language_server.sh and start_lexical.sh)
   (add-to-list 'eglot-server-programs
@@ -231,12 +145,11 @@
   :ensure t)
 
 ;; Python
-(use-package lsp-pyright
-  :ensure t
-  :custom (lsp-pyright-langserver-command "pyright") ;; or basedpyright
-  :hook (python-mode . (lambda ()
-                          (require 'lsp-pyright)
-                          (lsp-deferred))))  ; or lsp
+;; LSP: ty via eglot. It uses the project's .venv, or $VIRTUAL_ENV from
+;; envrc/direnv (eglot starts the server with the buffer's environment).
+;; Configure it with [tool.ty] in pyproject.toml or a ty.toml.
+(use-package python                     ; built-in
+  :hook (python-mode . eglot-ensure))
 
 ;; Rust Mode
 ;; LSP: rust-analyzer via eglot (clippy + inlay hint settings in the eglot block)
