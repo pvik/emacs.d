@@ -64,7 +64,7 @@
   )
 
 ;;;
-;; lsp mode
+;; lsp mode - only Python uses it now; Go, Rust, Elixir and Clojure use eglot
 ;;;
 
 (use-package lsp-mode
@@ -72,40 +72,17 @@
   :defer t
   :diminish lsp-mode
   :commands (lsp lsp-deferred)
-  ;; (elixir-mode . lsp-deferred)
-  ;; (elixir-ts-mode . lsp-deferred)
-  :init
-  (add-to-list 'exec-path "/usr/lib/elixir-ls/")
   :config
   ;; (add-to-list 'lsp-language-id-configuration '(python-mode . "python"))
   (add-hook 'lsp-mode-hook 'lsp-ui-mode)
-  ;; rust
-  (setq rustic-lsp-server 'rust-analyzer)
-  (setq rustic-format-on-save t)
-  (setq lsp-rust-server 'rust-analyzer)
-  ;; (setq lsp-clients-elixir-server-executable "elixir-ls")
-  ;;  (lsp-register-custom-settings
-  ;; '(("gopls.completeUnimported" t t)
-  ;;   ("gopls.staticcheck" t t)))
   :custom
   (lsp-diagnostics-provider :capf)
   (lsp-headerline-breadcrumb-enable t)
   (lsp-headerline-breadcrumb-segments '(project file symbols))
   (lsp-lens-enable nil)
   ;; (lsp-disabled-clients '((python-mode . pyls)))
-  (lsp-elixir-local-server-command "/usr/lib/elixir-ls/language_server.sh")
-  ;; what to use when checking on-save. "check" is default, I prefer clippy
-  (lsp-rust-analyzer-cargo-watch-command "clippy")
   (lsp-eldoc-render-all t)
-  (lsp-idle-delay 0.6)
-  ;; enable / disable the hints as you prefer:
-  (lsp-rust-analyzer-server-display-inlay-hints t)
-  (lsp-rust-analyzer-display-lifetime-elision-hints-enable "skip_trivial")
-  (lsp-rust-analyzer-display-chaining-hints t)
-  (lsp-rust-analyzer-display-lifetime-elision-hints-use-parameter-names nil)
-  (lsp-rust-analyzer-display-closure-return-type-hints t)
-  (lsp-rust-analyzer-display-parameter-hints nil)
-  (lsp-rust-analyzer-display-reborrow-hints nil))
+  (lsp-idle-delay 0.6))
 
 ;; Optional - provides fancier overlays.
 (use-package lsp-ui
@@ -180,7 +157,8 @@
 
 ;;;
 ;; eglot - built-in LSP client (Emacs 29+)
-;; Used for: Go (gopls), Clojure (clojure-lsp)
+;; Used for: Go (gopls), Rust (rust-analyzer), Elixir (elixir-ls / Expert),
+;;           Clojure (clojure-lsp)
 ;;;
 
 (use-package eglot
@@ -208,9 +186,21 @@
   (eglot-extend-to-xref t)      ; keep LSP active in files reached via M-. (stdlib, deps)
   (eglot-events-buffer-config '(:size 0 :format full)) ; no JSON-RPC logging, faster
   :config
+  ;; Elixir: use whichever server is installed (eglot's default only knows
+  ;; language_server.sh and start_lexical.sh)
+  (add-to-list 'eglot-server-programs
+			   `((elixir-mode elixir-ts-mode heex-ts-mode)
+				 . ,(eglot-alternatives '("elixir-ls"
+										  "language_server.sh"
+										  ("expert" "--stdio")
+										  "start_lexical.sh"))))
   (setq-default eglot-workspace-configuration
 				'(:gopls (:staticcheck t
-						  :completeUnimported t))))
+						  :completeUnimported t)
+				  :rust-analyzer (:check (:command "clippy") ; on-save check
+								  :inlayHints (:lifetimeElisionHints (:enable "skip_trivial")
+											   :closureReturnTypeHints (:enable "always")
+											   :parameterHints (:enable :json-false))))))
 
 ;; Show eglot diagnostics through flycheck (global-flycheck-mode is on) instead
 ;; of flymake, so there's one diagnostics UI and no duplicate errors.
@@ -249,19 +239,17 @@
                           (lsp-deferred))))  ; or lsp
 
 ;; Rust Mode
+;; LSP: rust-analyzer via eglot (clippy + inlay hint settings in the eglot block)
 (use-package rust-mode
   :ensure t
   :mode "\\.rs\\'"
-  :after (lsp-mode)
   :hook
-  (rust-mode . lsp-deferred)
+  (rust-mode . eglot-ensure)
   (rust-mode . flycheck-mode)
   :bind
   (("C-c C-k". compile))
   :config
-  (setq rust-format-on-save t)
-  (setq lsp-rust-server 'rust-analyzer)
-  (add-hook 'rust-mode-hook #'lsp)
+  (setq rust-format-on-save t)          ; rustfmt
   ;; (setq racer-cmd "~/.cargo/bin/racer") ;; Rustup binaries PATH
   ;; (setq racer-rust-src-path "~/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/src") ;; Rust source code PATH
   ;; (add-hook 'rust-mode-hook #'racer-mode)
@@ -271,9 +259,7 @@
 
 (use-package cargo
   :ensure t
-  :defer t
-  :config
-  (add-hook 'rust-mode-hook 'cargo-minor-mode))
+  :hook (rust-mode . cargo-minor-mode))   ; C-c C-c prefix: build/run/test/clippy
 (use-package flycheck-rust
   :ensure t
   :defer t
@@ -404,34 +390,31 @@
 ;; (setq load-path (cons "/usr/lib/erlang/lib/tools-3.5.3/emacs" load-path))
 ;; (require 'erlang-start)
 
-;; elixir mode
+;; elixir
+;;   LSP: elixir-ls / Expert / Lexical via eglot (see eglot-server-programs)
+;;   .ex/.exs open in elixir-ts-mode. The first time, Emacs offers to download
+;;   and build the elixir + heex tree-sitter grammars (into cache/tree-sitter/).
+;;   elixir-mode stays installed: it provides `elixir-format' (mix format).
 (use-package elixir-mode
   :ensure t
-  :hook
-  (elixir-mode . lsp-deferred)
   :preface
   (defun elixir-save-hooks ()
-	"Set up before-save hooks to formatbuffer."
+	"Set up before-save hooks to format buffer."
 	(add-hook 'before-save-hook 'elixir-format nil t))
-  :config
-  (add-hook 'elixir-mode-hook 'elixir-save-hooks))
+  :init
+  ;; the AUR elixir-ls package installs language_server.sh here
+  (add-to-list 'exec-path "/usr/lib/elixir-ls/")
+  :hook
+  ((elixir-mode . eglot-ensure)
+   (elixir-mode . elixir-save-hooks)))
 
-;; elixir mode
-(use-package elixir-ts-mode
-  :ensure t
+(use-package elixir-ts-mode             ; built into Emacs 30+
+  :init
+  ;; Emacs 31's way to remap elixir-mode -> elixir-ts-mode
+  (setopt treesit-enabled-modes '(elixir-ts-mode))
   :hook
-  ;; (elixir-mode . eglot-ensure)
-  ;; (elixir-ts-mode . eglot-ensure)
-  (elixir-mode . lsp-deferred)
-  (elixir-ts-mode . lsp-deferred)
-  :preface
-  (defun elixir-save-hooks ()
-	"Set up before-save hooks to formatbuffer."
-	(add-hook 'before-save-hook 'elixir-format nil t))
-  :config
-  (add-hook 'elixir-mode-hook 'elixir-save-hooks)
-  (major-mode-remap-alist
-  '((elixir-mode . elixir-ts-mode))))
+  ((elixir-ts-mode . eglot-ensure)
+   (elixir-ts-mode . elixir-save-hooks)))
 
 ;; gleam
 ;;  run M-x gleam-ts-install-grammar
@@ -449,9 +432,7 @@
 	(clj-refactor-mode 1)
 	(yas-minor-mode 1) ; for adding require/use/import statements
 	(cljr-add-keybindings-with-prefix "M-RET")
-	;; skip quietly until clojure-lsp is installed
-	(when (executable-find "clojure-lsp")
-	  (eglot-ensure)))
+	(eglot-ensure))
   :hook
   ((clojure-mode . turn-on-smartparens-strict-mode)
    (clojure-mode . rainbow-delimiters-mode)
