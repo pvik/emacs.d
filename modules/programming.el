@@ -12,6 +12,30 @@
 ;; Language Modes and config
 ;; =========================
 
+;;;
+;; Tree-sitter
+;;   Files open in tree-sitter modes: Go, Python and Elixir use Emacs's
+;;   built-in ts modes, Rust uses rust-mode built on rust-ts-mode (see
+;;   rust-mode), Clojure uses clojure-ts-mode, Gleam gleam-ts-mode.
+;;   Grammars live in cache/tree-sitter/. A missing one is offered for
+;;   download the first time a file needs it (clojure-ts-mode installs its
+;;   own without asking); building needs git and a C compiler.
+;;;
+
+;; Emacs 31: open files in these instead of go-mode, python-mode, elixir-mode
+(setopt treesit-enabled-modes
+        '(go-ts-mode go-mod-ts-mode go-work-ts-mode
+          python-ts-mode
+          elixir-ts-mode))
+;; Modes from installed packages that Emacs doesn't remap by itself
+(dolist (remap '((go-dot-mod-mode . go-mod-ts-mode)  ; go-mode's go.mod/go.work modes
+                 (go-dot-work-mode . go-work-ts-mode)
+                 ;; clojure-ts-mode adds these only once it's loaded
+                 (clojure-mode . clojure-ts-mode)
+                 (clojurescript-mode . clojure-ts-clojurescript-mode)
+                 (clojurec-mode . clojure-ts-clojurec-mode)))
+  (add-to-list 'major-mode-remap-alist remap))
+
 (use-package aggressive-indent
   :ensure t
   :defer t)
@@ -120,39 +144,50 @@
   :config
   (global-flycheck-eglot-mode 1))
 
-;; go mode
-(use-package go-mode
-  :ensure t
-  :mode "\\.go\\'"
+;; Go: .go, go.mod and go.work open in the built-in go-ts-mode,
+;; go-mod-ts-mode and go-work-ts-mode (see Tree-sitter above).
+(use-package go-ts-mode                 ; built in
   :hook
-  ((go-mode . eglot-ensure)
-   (go-mode . my-go-mode-hook))
+  ((go-ts-mode . eglot-ensure)
+   (go-ts-mode . my-go-mode-hook))
   :preface
   (defun my-go-mode-hook ()
+	;; one tab per indentation level, as gofmt writes it (the default
+	;; offset of 8 means two tabs with this config's tab-width of 4)
+	(setq-local go-ts-mode-indent-offset tab-width)
 	(go-projectile-set-gopath)
 	;; gopls: goimports + gofmt on save
 	(add-hook 'before-save-hook #'pvik-eglot-format-on-save nil t))
   :config
   ;; gopls and other `go install'ed tools live in $GOPATH/bin
   (add-to-list 'exec-path (expand-file-name "bin" (or (getenv "GOPATH") "~/Work/gocode"))))
+(use-package go-mode                    ; go-playground and go-projectile need it
+  :ensure t
+  :defer t)
 (use-package go-playground
   :ensure t
   :defer t)
-(use-package go-projectile               ; my-go-mode-hook needs it loaded
+(use-package go-projectile
   :ensure t
-  :after go-mode)
+  :commands go-projectile-set-gopath)   ; called from my-go-mode-hook
 
 ;; Python
 ;; LSP: ty via eglot. It uses the project's .venv, or $VIRTUAL_ENV from
 ;; envrc/direnv (eglot starts the server with the buffer's environment).
 ;; Configure it with [tool.ty] in pyproject.toml or a ty.toml.
+;; .py files open in python-ts-mode (see Tree-sitter above);
+;; python-base-mode-hook runs for both python-mode and python-ts-mode.
 (use-package python                     ; built-in
-  :hook (python-mode . eglot-ensure))
+  :hook (python-base-mode . eglot-ensure))
 
 ;; Rust Mode
 ;; LSP: rust-analyzer via eglot (clippy + inlay hint settings in the eglot block)
+;; rust-mode is built on the tree-sitter rust-ts-mode (highlighting,
+;; indentation) and keeps its own extras: rustfmt on save, cargo-minor-mode.
 (use-package rust-mode
   :ensure t
+  :init
+  (setq rust-mode-treesitter-derive t)  ; must be set before rust-mode loads
   :mode "\\.rs\\'"
   :hook
   (rust-mode . eglot-ensure)
@@ -336,10 +371,7 @@
   ((elixir-mode . eglot-ensure)
    (elixir-mode . elixir-save-hooks)))
 
-(use-package elixir-ts-mode             ; built into Emacs 30+
-  :init
-  ;; Emacs 31's way to remap elixir-mode -> elixir-ts-mode
-  (setopt treesit-enabled-modes '(elixir-ts-mode))
+(use-package elixir-ts-mode             ; built in; enabled under Tree-sitter above
   :hook
   ((elixir-ts-mode . eglot-ensure)
    (elixir-ts-mode . elixir-save-hooks)))
@@ -357,9 +389,13 @@
   (gleam-ts-format-on-save t))          ; gleam format
 
 ;; clojure
+;;   editing (highlighting, indentation): clojure-ts-mode (tree-sitter);
+;;     .clj/.edn, .cljs and .cljc open in clojure-ts-mode,
+;;     clojure-ts-clojurescript-mode and clojure-ts-clojurec-mode, which
+;;     derive from clojure-ts-mode, so its hook covers all three
 ;;   static analysis / navigation / lint: clojure-lsp via eglot
 ;;   REPL / eval / runtime docs:          CIDER (M-x cider-jack-in)
-(use-package clojure-mode
+(use-package clojure-ts-mode
   :ensure t
   :preface
   (defun pvik-clojure-mode-setup ()
@@ -369,16 +405,20 @@
 	(cljr-add-keybindings-with-prefix "M-RET")
 	(eglot-ensure))
   :hook
-  ((clojure-mode . turn-on-smartparens-strict-mode)
-   (clojure-mode . rainbow-delimiters-mode)
-   (clojure-mode . aggressive-indent-mode)
-   (clojure-mode . show-paren-mode)
-   (clojure-mode . hl-todo-mode)
-   (clojure-mode . outline-minor-mode)
-   (clojure-mode . cider-mode)
-   (clojure-mode . pvik-clojure-mode-setup))
-  :config
-  (setq clojure-align-forms-automatically t))
+  ((clojure-ts-mode . turn-on-smartparens-strict-mode)
+   (clojure-ts-mode . rainbow-delimiters-mode)
+   (clojure-ts-mode . aggressive-indent-mode)
+   (clojure-ts-mode . show-paren-mode)
+   (clojure-ts-mode . hl-todo-mode)
+   (clojure-ts-mode . outline-minor-mode)
+   (clojure-ts-mode . cider-mode)
+   (clojure-ts-mode . pvik-clojure-mode-setup))
+  :custom
+  (clojure-ts-align-forms-automatically t))
+
+(use-package clojure-mode               ; CIDER and clj-refactor build on it
+  :ensure t
+  :defer t)
 
 (use-package cider
   :ensure t
@@ -413,7 +453,7 @@
 ;; in eglot buffers flycheck-eglot uses clojure-lsp's diagnostics (clj-kondo built in)
 (use-package flycheck-clj-kondo
   :ensure t
-  :after (flycheck clojure-mode))
+  :after (flycheck clojure-ts-mode))
 
 
 ;; Janet
