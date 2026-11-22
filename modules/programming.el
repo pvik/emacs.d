@@ -61,7 +61,7 @@
 ;;;
 ;; eglot - built-in LSP client (Emacs 29+)
 ;; Used for: Go (gopls), Rust (rust-analyzer), Python (ty),
-;;           Elixir (elixir-ls / Expert), Clojure (clojure-lsp)
+;;           Elixir (elixir-ls / Expert), Clojure (clojure-lsp), Gleam (gleam lsp)
 ;;;
 
 (use-package eglot
@@ -345,9 +345,16 @@
    (elixir-ts-mode . elixir-save-hooks)))
 
 ;; gleam
-;;  run M-x gleam-ts-install-grammar
+;;   LSP: `gleam lsp' (built into the gleam binary) via eglot; gleam-ts-mode
+;;   adds it to eglot-server-programs. The first .gleam file offers to
+;;   download and build the tree-sitter grammar (into cache/tree-sitter/,
+;;   needs git and a C compiler); M-x gleam-ts-install-grammar does it by hand.
 (use-package gleam-ts-mode
-  :mode (rx ".gleam" eos))
+  :ensure t
+  :mode (rx ".gleam" eos)
+  :hook (gleam-ts-mode . eglot-ensure)
+  :custom
+  (gleam-ts-format-on-save t))          ; gleam format
 
 ;; clojure
 ;;   static analysis / navigation / lint: clojure-lsp via eglot
