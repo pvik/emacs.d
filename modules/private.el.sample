@@ -7,9 +7,8 @@
 
 ;;; Code:
 
+;; font family name as listed by `fc-list : family' (Linux) or Font Book (macOS)
 (defvar pvik-default-font "Hack")
-
-(defvar pvik-is-osx nil)
 
 (defvar pvik-default-notes-file "~/notes.org")
 (defvar pvik-default-work-notes-file "~/work.org")

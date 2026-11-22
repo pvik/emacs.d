@@ -133,8 +133,8 @@
 	;; gopls: goimports + gofmt on save
 	(add-hook 'before-save-hook #'pvik-eglot-format-on-save nil t))
   :config
-  ;; gopls lives here
-  (add-to-list 'exec-path "/home/elric/Work/gocode/bin"))
+  ;; gopls and other `go install'ed tools live in $GOPATH/bin
+  (add-to-list 'exec-path (expand-file-name "bin" (or (getenv "GOPATH") "~/Work/gocode"))))
 (use-package go-playground
   :ensure t
   :defer t)
@@ -274,9 +274,26 @@
 ;; (use-package ivy-erlang-complete
 ;;   :ensure t)
 
+;; erlang-mode ships with Erlang/OTP, in <root>/lib/tools-X.Y.Z/emacs.
+;; Linux packages: /usr/lib/erlang. Homebrew: .../Cellar/erlang/<v>/lib/erlang,
+;; found by following the `erl' symlink.
+(defvar pvik-erlang-root
+  (seq-find (lambda (root) (file-expand-wildcards (expand-file-name "lib/tools-*/emacs" root)))
+            (delq nil (list (when-let* ((erl (executable-find "erl")))
+                              ;; <root>/bin/erl -> <root>
+                              (file-name-parent-directory
+                               (file-name-directory (file-truename erl))))
+                            "/usr/lib/erlang/"
+                            "/opt/homebrew/lib/erlang/"
+                            "/usr/local/lib/erlang/")))
+  "Erlang/OTP install directory, or nil if Erlang isn't installed.")
+
 (use-package erlang
-  ;; erlang-mode ships with Erlang/OTP; the tools-X.Y.Z directory changes with OTP upgrades
-  :load-path (lambda () (last (file-expand-wildcards "/usr/lib/erlang/lib/tools-*/emacs")))
+  :if pvik-erlang-root
+  :load-path (lambda ()
+               (last (sort (file-expand-wildcards
+                            (expand-file-name "lib/tools-*/emacs" pvik-erlang-root))
+                           #'string-version-lessp)))
   ;; :hook (after-save . ivy-erlang-complete-reparse)
   ;; :custom (ivy-erlang-complete-erlang-root "<PATH TO OTP>/lib/erlang/")
   :mode (("\\.erl?$" . erlang-mode)
@@ -292,9 +309,9 @@
 	 ("\\Emakefile" . erlang-mode))
   :config
   ;; (ivy-erlang-complete-init)
-  (setq erlang-root-dir "/usr/lib/erlang/")
-  (setq exec-path (cons "/usr/lib/erlang/bin" exec-path))
-  (setq erlang-man-root-dir "/usr/lib/erlang/man"))
+  (setq erlang-root-dir pvik-erlang-root)
+  (add-to-list 'exec-path (expand-file-name "bin" pvik-erlang-root))
+  (setq erlang-man-root-dir (expand-file-name "man" pvik-erlang-root)))
 
 ;; (setq load-path (cons "/usr/lib/erlang/lib/tools-3.5.3/emacs" load-path))
 ;; (require 'erlang-start)
@@ -312,7 +329,9 @@
 	(add-hook 'before-save-hook 'elixir-format nil t))
   :init
   ;; the AUR elixir-ls package installs language_server.sh here
-  (add-to-list 'exec-path "/usr/lib/elixir-ls/")
+  ;; (Homebrew's elixir-ls is on PATH as `elixir-ls')
+  (when (file-directory-p "/usr/lib/elixir-ls/")
+    (add-to-list 'exec-path "/usr/lib/elixir-ls/"))
   :hook
   ((elixir-mode . eglot-ensure)
    (elixir-mode . elixir-save-hooks)))

@@ -65,6 +65,19 @@
 
 (require 'use-package)
 
+;; Copy PATH etc. from the login shell. A daemon (systemd, launchd, a WM
+;; autostart) or a GUI Emacs started from a launcher/Dock doesn't inherit
+;; the shell's environment, so it wouldn't find gopls, rust-analyzer, ty...
+;; Terminal Emacs started from a shell already has it. Runs `zsh -l -i'
+;; (the variables are set in ~/.zshrc), about 0.15s.
+(use-package exec-path-from-shell
+  :ensure t
+  :if (or (daemonp) (memq window-system '(mac ns x pgtk)))
+  :custom
+  (exec-path-from-shell-variables '("PATH" "MANPATH" "GOPATH" "RUSTUP_TOOLCHAIN"))
+  :config
+  (exec-path-from-shell-initialize))
+
 ;; Treat org as not built-in, so `:ensure t' installs the ELPA version.
 (require 'finder-inf nil t)             ; loads `package--builtins'
 (setq package--builtins (assq-delete-all 'org package--builtins)
@@ -255,14 +268,6 @@
   :config
   (helm-projectile-on))
 
-;; Only GUI frames started outside a shell need this; the daemon and
-;; terminal frames inherit the environment they were started from.
-(use-package exec-path-from-shell
-  :ensure t
-  :if (memq window-system '(mac ns x))
-  :config
-  (exec-path-from-shell-initialize))
-
 (use-package treemacs
   :ensure t
   :defer t
@@ -287,11 +292,9 @@
         ("C-c n p"   . treemacs-projectile)))
 
 ;; loaded by org-babel-do-load-languages when org loads
-(use-package ob-mermaid
+(use-package ob-mermaid                 ; finds mmdc on exec-path
   :ensure t
-  :defer t
-  :config
-  (setq ob-mermaid-cli-path "/usr/bin/mmdc"))
+  :defer t)
 
 ;; magit
 (use-package magit
@@ -352,8 +355,10 @@
   :ensure t
   :defer t)
 
-;; flyspell (for text files)
-(add-hook 'text-mode-hook #'flyspell-mode)
+;; flyspell (for text files). Needs a spell checker; macOS ships none
+;; (brew install aspell), and without one every text buffer would error.
+(when (seq-some #'executable-find '("aspell" "hunspell" "enchant-2" "ispell"))
+  (add-hook 'text-mode-hook #'flyspell-mode))
 (global-set-key (kbd "<f8>") 'ispell-word)
 (defun flyspell-check-next-highlighted-word ()
   "Custom function to spell check next highlighted word."
@@ -371,10 +376,18 @@
 	  (load-theme 'doom-one t) ;; GUI Theme
 	  (load-theme 'doom-dracula t))
 
-;; fonts
-(let ((font (or pvik-default-font "SourceCodePro")))
-  (set-frame-font font)
-  (set-face-attribute 'default nil :family font :height pvik-default-font-height :weight 'normal))
+;; fonts - for all frames, including ones a daemon creates later. Unlike
+;; `set-frame-font', a font that isn't installed on this machine doesn't
+;; abort the rest of init; Emacs tries the alternatives in order instead
+;; (Menlo ships with macOS, DejaVu Sans Mono with most Linux distros).
+(let ((font (or pvik-default-font "Source Code Pro")))
+  (setopt face-font-family-alternatives
+          (cons (list font "Source Code Pro" "Menlo" "DejaVu Sans Mono" "Monospace")
+                face-font-family-alternatives))
+  (set-face-attribute 'default nil
+                      :family font
+                      :height pvik-default-font-height
+                      :weight 'normal))
 (set-face-attribute 'mode-line          nil :height pvik-modeline-active-font-height) ;; defined in private.el
 (set-face-attribute 'mode-line-inactive nil :height pvik-modeline-inactive-font-height)
 
@@ -392,9 +405,9 @@
 (pvik-keys-minor-mode 1)
 
 ;;;
-;; osx
+;; macOS
 ;;;
-(when pvik-is-osx
+(when (eq system-type 'darwin)
   (require 'osx))
 
 ;;;
