@@ -33,6 +33,46 @@
 ;; org-capture project
 ;; (global-set-key (kbd "C-c o c p") #'pvik--org-capture-project)
 
+;;;
+;; Commands (bound to keys in init.el)
+;;;
+
+(declare-function flyspell-goto-next-error "flyspell")
+(declare-function helm-projectile-switch-project "helm-projectile")
+(declare-function treemacs-select-window "treemacs")
+
+;; C-a
+(defun me/beginning-of-line-dwim ()
+  "Move point to first non-whitespace character, or beginning of line."
+  (interactive "^")
+  (let ((origin (point)))
+	(back-to-indentation)
+	(let ((o2 (point)))
+      (and (= origin o2)
+		   (beginning-of-line)))))
+
+;; M-<f8>
+(defun flyspell-check-next-highlighted-word ()
+  "Custom function to spell check next highlighted word."
+  (interactive)
+  (flyspell-goto-next-error)
+  (ispell-word))
+
+;; C-c n p
+(defun pvik-treemacs-switch-project ()
+  "Pick a projectile project, open a file in it and show treemacs.
+`treemacs-project-follow-mode' shows the project of the selected buffer,
+so treemacs moves to the new project once its file is open."
+  (interactive)
+  (let ((buffer (current-buffer)))
+    (helm-projectile-switch-project)
+    (unless (eq buffer (current-buffer)) ; nothing picked (C-g)
+      (save-selected-window (treemacs-select-window)))))
+
+;;;
+;; Key bindings minor mode
+;;;
+
 (defvar pvik-keys-minor-mode-map
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "C-c o n")  (lambda () (interactive) (find-file pvik-default-notes-file)))

@@ -18,6 +18,14 @@
 (push "~/.emacs.d/modules/" load-path)
 (require 'private)
 
+;; Emacs Personal Functions and Customization
+;; ==========================================
+;; Loaded early: key bindings below (incl. use-package :bind) use its commands.
+(require 'pvik-core)
+
+;; for key bindings
+(pvik-keys-minor-mode 1)
+
 ;; Minimal UI (menu, tool and scroll bars are disabled in early-init.el)
 (tooltip-mode -1)
 
@@ -127,16 +135,7 @@
 ;; Navigation
 ;; ==========
 
-;; Smarter C-a (move to beginning of line)
-(defun me/beginning-of-line-dwim ()
-  "Move point to first non-whitespace character, or beginning of line."
-  (interactive "^")
-  (let ((origin (point)))
-	(back-to-indentation)
-	(let ((o2 (point)))
-      (and (= origin o2)
-		   (beginning-of-line)))))
-
+;; Smarter C-a (move to beginning of line) - in pvik-core.el
 (global-set-key (kbd "C-a")  #'me/beginning-of-line-dwim)
 
 (global-set-key (kbd "M-s-]")  #'forward-paragraph)
@@ -209,6 +208,9 @@
 
   (doom-themes-visual-bell-config) ;; Enable flashing mode-line on errors
   (doom-themes-org-config) ;; Corrects (and improves) org-mode's native fontification.
+  ;; treemacs icons (nerd-icons) and faces, applied when treemacs loads
+  (setq doom-themes-treemacs-theme "doom-atom") ; or "doom-colors": colourful file icons
+  (doom-themes-treemacs-config)
   ;; font heights are set after the theme loads, at the end of this file
   (let ((line (face-attribute 'mode-line :underline)))
     (set-face-attribute 'mode-line          nil :overline   line)
@@ -273,23 +275,30 @@
   :defer t
   :config
   (treemacs-project-follow-mode)
+  ;; Load with treemacs, not only on C-c n p: it makes project-follow-mode
+  ;; find projects with projectile (else project.el) and keeps projectile's
+  ;; file cache in sync with files created/renamed/deleted in treemacs.
+  (require 'treemacs-projectile)
   :bind
   (:map global-map
         ("C-c n t"       . treemacs-select-window)
         ;; ("C-x t 1"   . treemacs-delete-other-windows)
         ("C-c n n"   . treemacs)
+        ("C-c n p"   . pvik-treemacs-switch-project) ; in pvik-core.el
         ;; ("C-x t d"   . treemacs-select-directory)
         ;; ("C-x t B"   . treemacs-bookmark)
         ;; ("C-x t C-t" . treemacs-find-file)
         ;; ("C-x t M-t" . treemacs-find-tag)
 		))
 
-(use-package treemacs-projectile
+(use-package treemacs-projectile        ; loaded by treemacs's :config
   :ensure t
-  :defer t
-  :bind
-  (:map global-map
-        ("C-c n p"   . treemacs-projectile)))
+  :defer t)
+
+;; refresh treemacs' git status after staging/committing etc. in magit
+(use-package treemacs-magit
+  :ensure t
+  :after (treemacs magit))
 
 ;; loaded by org-babel-do-load-languages when org loads
 (use-package ob-mermaid                 ; finds mmdc on exec-path
@@ -360,12 +369,7 @@
 (when (seq-some #'executable-find '("aspell" "hunspell" "enchant-2" "ispell"))
   (add-hook 'text-mode-hook #'flyspell-mode))
 (global-set-key (kbd "<f8>") 'ispell-word)
-(defun flyspell-check-next-highlighted-word ()
-  "Custom function to spell check next highlighted word."
-  (interactive)
-  (flyspell-goto-next-error)
-  (ispell-word))
-(global-set-key (kbd "M-<f8>") 'flyspell-check-next-highlighted-word)
+(global-set-key (kbd "M-<f8>") 'flyspell-check-next-highlighted-word) ; in pvik-core.el
 
 ;; Desktop - restored automatically once init finishes
 (setq desktop-path '("~/.emacs.d/cache/"))
@@ -396,13 +400,6 @@
               (lambda ()
                 (unless (frame-focus-state)
                   (garbage-collect))))
-
-;; Emacs Personal Functions and Customization
-;; ==========================================
-(require 'pvik-core)
-
-;; for key bindings
-(pvik-keys-minor-mode 1)
 
 ;;;
 ;; macOS
