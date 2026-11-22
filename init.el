@@ -1,12 +1,9 @@
 ;;; init.el --- Summary -*- lexical-binding: t -*-
 ;;; Commentary:
 ;;; Emacs init file
+;;; GC, UI chrome and package-quickstart are set up in early-init.el.
 
 ;;; Code:
-
-;; The default is 800 kilobytes.  Measured in bytes.
-(setq gc-cons-threshold-orig gc-cons-threshold)
-(setq gc-cons-threshold (* 50 1000 1000))
 
 ;; Profile emacs startup
 (add-hook 'emacs-startup-hook
@@ -17,25 +14,16 @@
                               (time-subtract after-init-time before-init-time)))
                      gcs-done)))
 
-;; Silence compiler warnings as they can be pretty disruptive
-(setq comp-async-report-warnings-errors nil)
-
 ;; Add my library path to load-path
 (push "~/.emacs.d/modules/" load-path)
-(setq load-prefer-newer t) ;; load newer source instead of old bytecode
-;;(add-to-list 'load-path "~/.emacs.d/modules/")
 (require 'private)
-;;; (require 'doom-core-slim)
 
-;; Minimal UI
-(scroll-bar-mode -1)
-(tool-bar-mode   -1)
-(tooltip-mode    -1)
-(menu-bar-mode   -1)
+;; Minimal UI (menu, tool and scroll bars are disabled in early-init.el)
+(tooltip-mode -1)
 
 (setq-default
  inhibit-startup-screen t
- initial-scratch-message ";;-*- lexical-binding: t -*-\n\n;; Happy Hacking!!\n\n;; C-c C-f C-s : Split Windows\n;; C-c C-f C-n : Next Window\n;; C-c C-f C-p : Previous Window\n;; C-c C-f C-f : Move Buffer to Next Window\n;; C-c C-f C-b : Move Buffer to Previous Window\n;; C-c C-f C-w : Swap Buffer with next window\n\n;; C-c o n : Open Notes\n;; C-c o w : Work Notes\n;; C-c o p : Project Notes\n\n;; -----\n"
+ initial-scratch-message ";;-*- lexical-binding: t -*-\n\n;; Happy Hacking!!\n\n;; C-c o n : Open Notes\n;; C-c o w : Work Notes\n;; C-c o p : Project Notes\n\n;; -----\n"
  left-margin-width 1 right-margin-width 1     ; Add left and right margins
  select-enable-clipboard t       ; Merge system's and Emacs' clipboard
  cursor-type '(bar . 2)          ; set cursor type to bar
@@ -45,7 +33,7 @@
 (global-visual-line-mode t)
 (delete-selection-mode 1)        ; Replace region when inserting text
 (global-hl-line-mode t)          ; Highlight current line
-(fset 'yes-or-no-p 'y-or-n-p)    ; change all prompts to y or n
+(setq use-short-answers t)       ; y/n instead of yes/no in all prompts
 
 ;; handling auto backups
 (setq
@@ -62,36 +50,35 @@
       `((".*" "/tmp/" t)))
 
 (global-display-fill-column-indicator-mode 1)
-(setq-default display-fill-column-indicator t)
 
 ;;;
 ;; use package
 ;;;
 
-;; Initialize package sources
+;; Packages are already activated before init.el loads (package-quickstart,
+;; see early-init.el), so there's no `package-initialize' here.
 (require 'package)
 
 (setq package-archives '(("melpa" . "https://melpa.org/packages/")
                          ("melpa-stable" . "https://stable.melpa.org/packages/")
-                         ;; ("org" . "https://orgmode.org/elpa/")
                          ("elpa" . "https://elpa.gnu.org/packages/")))
 
-(package-initialize)
 (require 'use-package)
 
-(assq-delete-all 'org package--builtins)
-(assq-delete-all 'org package--builtin-versions)
+;; Treat org as not built-in, so `:ensure t' installs the ELPA version.
+(require 'finder-inf nil t)             ; loads `package--builtins'
+(setq package--builtins (assq-delete-all 'org package--builtins)
+      package--builtin-versions (assq-delete-all 'org package--builtin-versions))
 
 ;; org-mode
 ;; ========
 
 (use-package org
   :ensure t
+  :defer t
+  :hook (org-mode . display-line-numbers-mode)
   :config
-  (add-hook 'org-mode-hook #'display-line-numbers-mode)
-  ;; (setq org-directory (expand-file-name "~/org"))
   (setq org-default-notes-file (expand-file-name pvik-default-notes-file))
-  ;; (setq org-agenda-files '("~/org" "~/www/org" "~/www/_org"))
   ;; hide leading stars
   (setq org-startup-indented t
 		org-hide-leading-stars t)
@@ -101,39 +88,6 @@
     'org-babel-load-languages
     '(;; (d2 . t)
       (mermaid . t))))
-
-;;;
-;; straight.el
-;;;
-
-;; ;; Bootstrap straight.el
-;; (defvar bootstrap-version)
-;; (setq straight-repository-branch "develop")
-;; (let ((bootstrap-file
-;;        (expand-file-name
-;;         "straight/repos/straight.el/bootstrap.el"
-;;         (or (bound-and-true-p straight-base-dir)
-;;             user-emacs-directory)))
-;;       (bootstrap-version 7))
-;;   (unless (file-exists-p bootstrap-file)
-;;     (with-current-buffer
-;;         (url-retrieve-synchronously
-;;          "https://raw.githubusercontent.com/radian-software/straight.el/develop/install.el"
-;;          'silent 'inhibit-cookies)
-;;       (goto-char (point-max))
-;;       (eval-print-last-sexp)))
-;;   (load bootstrap-file nil 'nomessage))
-
-;; (setq package-enable-at-startup nil)
-
-;; ;; Always use straight to install on systems other than Linux
-;; (setq straight-use-package-by-default (not (eq system-type 'gnu/linux)))
-
-;; ;; Use straight.el for use-package expressions
-;; (straight-use-package 'use-package)
-
-;; ;; Load the helper package for commands like `straight-x-clean-unused-repos'
-;; (require 'straight-x)
 
 ;;;
 ;; Keep Emacs.d clean
@@ -194,9 +148,7 @@
   (setq projectile-project-search-path '("~/common-lisp/" "~/Work/"))
   ;; ignoring specific buffers by name
   (setq projectile-globally-ignored-buffers
-		'("*scratch*"
-		  "*lsp-log*"
-		  "*gopls::stderr"))
+		'("*scratch*"))
   ;; ignoring buffers by their major mode
   (setq projectile-globally-ignored-modes
 		'("erc-mode"
@@ -227,18 +179,6 @@
 ;; removing 1 space at a time.
 (setq backward-delete-char-untabify-method 'hungry)
 
-;; (use-package ibuffer
-;;   :bind ("C-x C-b" . ibuffer))
-
-(use-package ibuffer-projectile
-  :after ibuffer
-  :preface
-  (defun my/ibuffer-projectile ()
-    (ibuffer-projectile-set-filter-groups)
-    (unless (eq ibuffer-sorting-mode 'alphabetic)
-      (ibuffer-do-sort-by-alphabetic)))
-  :hook (ibuffer . my/ibuffer-projectile))
-
 (defvar *protected-buffers* '("*scratch*" "*Messages*")
   "Buffers that cannot be killed.")
 
@@ -246,58 +186,23 @@
   (with-current-buffer buffer
     (emacs-lock-mode 'kill)))
 
-(use-package unicode-fonts
-  :ensure t
-  ;;:defer t
-  :config
-  (unicode-fonts-setup))
-
-;; All The Icons
-(use-package all-the-icons
-  :ensure t)
-
-(use-package diminish
-  :ensure t)
-
 (column-number-mode 1)
 
 (use-package doom-themes
   :ensure t
-  :preface
   :config
   (setq doom-themes-enable-bold nil  ; if nil, bold is universally disabled
 		doom-themes-enable-italic t) ; if nil, italics is universally disabled
-  
+
   (doom-themes-visual-bell-config) ;; Enable flashing mode-line on errors
-  (doom-themes-neotree-config) ;; Enable custom neotree theme (all-the-icons must be installed!)
   (doom-themes-org-config) ;; Corrects (and improves) org-mode's native fontification.
+  ;; font heights are set after the theme loads, at the end of this file
   (let ((line (face-attribute 'mode-line :underline)))
     (set-face-attribute 'mode-line          nil :overline   line)
     (set-face-attribute 'mode-line-inactive nil :overline   line)
     (set-face-attribute 'mode-line-inactive nil :underline  line)
     (set-face-attribute 'mode-line          nil :box        nil)
-    (set-face-attribute 'mode-line-inactive nil :box        nil)
-    (set-face-attribute 'mode-line          nil :height     pvik-modeline-active-font-height) ;; defined in private.el
-    (set-face-attribute 'mode-line-inactive nil :height     pvik-modeline-inactive-font-height))
-  (set-face-attribute 'default nil :height pvik-default-font-height)
-  (diminish 'flycheck-mode)
-  (diminish 'purpose-mode)
-  (diminish 'flyspell-mode)
-  (diminish 'company-mode)
-  (diminish 'yas-minor-mode)
-  (diminish 'which-key-mode)
-  (diminish 'helm-mode)
-  (diminish 'eldoc-mode)
-  (diminish 'smartparens-mode)
-  (diminish 'outline-minor-mode)
-  (diminish 'abbrev-mode)
-  (diminish 'auto-revert-mode)
-  (diminish 'auto-highlight-symbol-mode)
-  (diminish 'aggressive-indent-mode)
-  (diminish 'clj-refactor-mode)
-  ;; for GUI sessions
-  ;; (my-init-theme)
-  (set-face-attribute 'default nil :height pvik-default-font-height))
+    (set-face-attribute 'mode-line-inactive nil :box        nil)))
 
 (use-package doom-modeline
   :ensure t
@@ -307,16 +212,6 @@
 ;; Helm
 ;;;
 
-(defun elric//helm-hide-minibuffer-maybe ()
-  "Hide minibuffer in Helm session if we use the header line as input field."
-  (when (with-helm-buffer helm-echo-input-in-header-line)
-    (let ((ov (make-overlay (point-min) (point-max) nil nil t)))
-      (overlay-put ov 'window (selected-window))
-      (overlay-put ov 'face
-                   (let ((bg-color (face-background 'default nil)))
-                     `(:background ,bg-color :foreground ,bg-color)))
-      (setq-local cursor-type nil))))
-
 (use-package helm
   :ensure t
   :bind (("M-x" . helm-M-x)
@@ -325,43 +220,28 @@
          ("M-<f5>" . helm-find-files)
          ([f10] . helm-buffers-list)
          ([S-f10] . helm-recentf)
+         ("C-x r b" . helm-filtered-bookmarks)
+         ("M-y" . helm-show-kill-ring)
+         ("C-c h o" . helm-occur)
 		 :map helm-map
 		 ("<tab>" . helm-execute-persistent-action) ; rebind tab to run persistent action
 		 ("C-i"   . helm-execute-persistent-action) ; make TAB work in terminal
 		 ("C-z"   . helm-select-action)) ; list actions using C-z
   :init
-  (setq helm-mode-fuzzy-match t)
-  (setq helm-completion-in-region-fuzzy-match t)
-  (setq helm-candidate-number-list 50)
-  (setq helm-split-window-in-side-p           t ; open helm buffer inside current window, not occupy whole other window
-		helm-move-to-line-cycle-in-source     t ; move to end or beginning of source when reaching top or bottom of source.
+  (setq helm-move-to-line-cycle-in-source     t ; move to end or beginning of source when reaching top or bottom of source.
 		helm-ff-search-library-in-sexp        t ; search for library in `require' and `declare-function' sexp.
 		helm-scroll-amount                    8 ; scroll 8 lines other window using M-<next>/M-<prior>
-		helm-ff-file-name-history-use-recentf t
 		helm-echo-input-in-header-line t)
-  (add-hook 'helm-minibuffer-set-up-hook 'elric//helm-hide-minibuffer-maybe)
+  (add-hook 'helm-minibuffer-set-up-hook #'helm-hide-minibuffer-maybe)
   (setq helm-boring-buffer-regexp-list
 		(list
 		 (rx "*magit-")
-		 (rx "*lsp-")
-		 (rx "*gopls*")
+		 (rx "*EGLOT")
 		 (rx "*Ibuffer*")
 		 (rx "*helm")
-		 (rx "*straight-process*")
          (rx " ")))
-  ;; (setq helm-autoresize-max-height 0)
   (setq helm-autoresize-min-height 20)
-  ;; (helm-autoresize-mode t)
   :config
-  ;; (global-unset-key (kbd "C-x b"))
-  (global-set-key (kbd "M-x") #'helm-M-x)
-  (global-set-key (kbd "C-x r b") #'helm-filtered-bookmarks)
-  (global-set-key (kbd "C-x b") #'helm-mini)
-  (global-set-key (kbd "C-x C-f") #'helm-find-files)
-  (global-set-key (kbd "M-y") 'helm-show-kill-ring)
-  ;; (global-set-key (kbd "C-c h") 'helm-command-prefix)
-  (global-set-key (kbd "C-c h o") #'helm-occur)
-  (add-hook 'helm-minibuffer-set-up-hook 'elric//helm-hide-minibuffer-maybe)
   (helm-autoresize-mode 1)
   (helm-mode 1))
 
@@ -375,16 +255,17 @@
   :config
   (helm-projectile-on))
 
+;; Only GUI frames started outside a shell need this; the daemon and
+;; terminal frames inherit the environment they were started from.
 (use-package exec-path-from-shell
   :ensure t
+  :if (memq window-system '(mac ns x))
   :config
-  (when (memq window-system '(mac ns x))
-    (exec-path-from-shell-initialize)))
+  (exec-path-from-shell-initialize))
 
 (use-package treemacs
   :ensure t
   :defer t
-  :init
   :config
   (treemacs-project-follow-mode)
   :bind
@@ -405,19 +286,17 @@
   (:map global-map
         ("C-c n p"   . treemacs-projectile)))
 
-
+;; loaded by org-babel-do-load-languages when org loads
 (use-package ob-mermaid
   :ensure t
+  :defer t
   :config
   (setq ob-mermaid-cli-path "/usr/bin/mmdc"))
 
 ;; magit
 (use-package magit
   :ensure t
-  :config
-  (global-set-key (kbd "C-x g") 'magit-status)
-  ;; (setq vc-handled-backends (delq 'Git vc-handled-backends))
-  )
+  :bind ("C-x g" . magit-status))
 
 ;; Programming
 ;; ==========
@@ -441,9 +320,7 @@
 
 ;; Data modes
 ;; ==========
-
-(use-package json-mode
-  :mode "\\.json\\'")
+;; .json uses the built-in js-json-mode
 
 (use-package toml-mode
   :ensure t
@@ -472,11 +349,11 @@
    markdown-asymmetric-header t
    markdown-split-window-direction 'right))
 (use-package markdown-toc
-  :ensure t)
+  :ensure t
+  :defer t)
 
 ;; flyspell (for text files)
-(dolist (hook '(text-mode-hook))
-  (add-hook hook (lambda () (flyspell-mode 1))))
+(add-hook 'text-mode-hook #'flyspell-mode)
 (global-set-key (kbd "<f8>") 'ispell-word)
 (defun flyspell-check-next-highlighted-word ()
   "Custom function to spell check next highlighted word."
@@ -485,28 +362,27 @@
   (ispell-word))
 (global-set-key (kbd "M-<f8>") 'flyspell-check-next-highlighted-word)
 
-;; Desktop
-(desktop-save-mode 1)
+;; Desktop - restored automatically once init finishes
 (setq desktop-path '("~/.emacs.d/cache/"))
-(desktop-read)
+(desktop-save-mode 1)
 
 ;; Theme
 (if (or (daemonp) (display-graphic-p))
 	  (load-theme 'doom-one t) ;; GUI Theme
 	  (load-theme 'doom-dracula t))
 
-;; Default font
-(setq default-font (if pvik-default-font pvik-default-font "SourceCodePro"))
-
 ;; fonts
-(set-frame-font default-font)
-(set-face-attribute 'default nil :family default-font :height pvik-default-font-height :weight 'normal)
+(let ((font (or pvik-default-font "SourceCodePro")))
+  (set-frame-font font)
+  (set-face-attribute 'default nil :family font :height pvik-default-font-height :weight 'normal))
 (set-face-attribute 'mode-line          nil :height pvik-modeline-active-font-height) ;; defined in private.el
 (set-face-attribute 'mode-line-inactive nil :height pvik-modeline-inactive-font-height)
-(setq-default line-spacing pvik-line-spacing)
 
-;; garbage collect on focus out
-(add-hook 'focus-out-hook 'garbage-collect)
+;; garbage collect when Emacs loses focus
+(add-function :after after-focus-change-function
+              (lambda ()
+                (unless (frame-focus-state)
+                  (garbage-collect))))
 
 ;; Emacs Personal Functions and Customization
 ;; ==========================================
@@ -518,22 +394,24 @@
 ;;;
 ;; osx
 ;;;
-(if pvik-is-osx
-	(progn (require 'osx))
-
-  ;; non-osx stuff
-  (progn (setq alert-default-style 'libnotify)))
+(when pvik-is-osx
+  (require 'osx))
 
 ;;;
 ;; LLM
 ;;;
 (require 'llm)
 
+;; enabled last so its hook runs before other modes' hooks
 (use-package envrc
-  :ensure t)
-(envrc-global-mode)
+  :ensure t
+  :hook (after-init . envrc-global-mode))
 
-
-(setq gc-cons-threshold gc-cons-threshold-orig)
+;; Restore GC after startup (and after the desktop is restored). 16MB means
+;; fewer pauses than the 800KB default.
+(add-hook 'emacs-startup-hook
+          (lambda ()
+            (setq gc-cons-threshold (* 16 1024 1024)
+                  gc-cons-percentage 0.1)))
 
 ;;; init.el ends here

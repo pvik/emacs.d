@@ -13,14 +13,8 @@
 ;; =========================
 
 (use-package aggressive-indent
-  :ensure t)
-
-(use-package tree-sitter
   :ensure t
-  :config
-  ;; (require 'tree-sitter-langs)
-  (global-tree-sitter-mode)
-  (add-hook 'tree-sitter-after-on-hook #'tree-sitter-hl-mode))
+  :defer t)
 
 ;; company mode - complete anything
 (use-package company
@@ -32,9 +26,11 @@
   (setq company-minimum-prefix-length 2
 		company-idle-delay 0.0)) ;; default is 0.2
 (use-package company-web
-  :ensure t)
+  :ensure t
+  :defer t)
 (use-package company-shell
-  :ensure t)
+  :ensure t
+  :defer t)
 
 ;; flycheck
 (use-package flycheck
@@ -140,9 +136,11 @@
   ;; gopls lives here
   (add-to-list 'exec-path "/home/elric/Work/gocode/bin"))
 (use-package go-playground
-  :ensure t)
-(use-package go-projectile
-  :ensure t)
+  :ensure t
+  :defer t)
+(use-package go-projectile               ; my-go-mode-hook needs it loaded
+  :ensure t
+  :after go-mode)
 
 ;; Python
 ;; LSP: ty via eglot. It uses the project's .venv, or $VIRTUAL_ENV from
@@ -276,11 +274,9 @@
 ;; (use-package ivy-erlang-complete
 ;;   :ensure t)
 
-(use-package delight
-  :ensure t)
-
 (use-package erlang
-  :load-path ("/usr/lib/erlang/lib/tools-3.5.3/emacs")
+  ;; erlang-mode ships with Erlang/OTP; the tools-X.Y.Z directory changes with OTP upgrades
+  :load-path (lambda () (last (file-expand-wildcards "/usr/lib/erlang/lib/tools-*/emacs")))
   ;; :hook (after-save . ivy-erlang-complete-reparse)
   ;; :custom (ivy-erlang-complete-erlang-root "<PATH TO OTP>/lib/erlang/")
   :mode (("\\.erl?$" . erlang-mode)
@@ -397,30 +393,26 @@
 ;; Janet
 (use-package janet-mode
   :ensure t
-  :after (smartparens rainbow-delimiters aggressive-indent projectile)
-  :config
-  ;;:init
-  (add-hook 'janet-mode-hook 'turn-on-smartparens-strict-mode)
-  (add-hook 'janet-mode-hook #'rainbow-delimiters-mode)
-  (add-hook 'janet-mode-hook #'aggressive-indent-mode)
-  (add-hook 'janet-mode-hook #'show-paren-mode)
-  (add-hook 'janet-mode-hook #'projectile-mode)
-  (add-hook 'janet-mode-hook #'hl-todo-mode)
-  (add-hook 'janet-mode-hook #'outline-minor-mode))
+  :hook
+  ((janet-mode . turn-on-smartparens-strict-mode)
+   (janet-mode . rainbow-delimiters-mode)
+   (janet-mode . aggressive-indent-mode)
+   (janet-mode . show-paren-mode)
+   (janet-mode . projectile-mode)
+   (janet-mode . hl-todo-mode)
+   (janet-mode . outline-minor-mode)))
 
 ;; Fennel
 (use-package fennel-mode
   :ensure t
-  :after (smartparens rainbow-delimiters aggressive-indent projectile)
-  :config
-  ;;:init
-  (add-hook 'fennel-mode-hook 'turn-on-smartparens-strict-mode)
-  (add-hook 'fennel-mode-hook #'rainbow-delimiters-mode)
-  (add-hook 'fennel-mode-hook #'aggressive-indent-mode)
-  (add-hook 'fennel-mode-hook #'show-paren-mode)
-  (add-hook 'fennel-mode-hook #'projectile-mode)
-  (add-hook 'fennel-mode-hook #'hl-todo-mode)
-  (add-hook 'fennel-mode-hook #'outline-minor-mode))
+  :hook
+  ((fennel-mode . turn-on-smartparens-strict-mode)
+   (fennel-mode . rainbow-delimiters-mode)
+   (fennel-mode . aggressive-indent-mode)
+   (fennel-mode . show-paren-mode)
+   (fennel-mode . projectile-mode)
+   (fennel-mode . hl-todo-mode)
+   (fennel-mode . outline-minor-mode)))
 
 ;; Lua
 (use-package lua-mode
@@ -487,10 +479,12 @@
 ;;; Frontend / Javascript
 
 (use-package typescript-mode
-  :ensure t)
+  :ensure t
+  :defer t)
 
 (use-package svelte-mode
-  :ensure t)
+  :ensure t
+  :defer t)
 
 (provide 'programming)
 

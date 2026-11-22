@@ -7,6 +7,7 @@
 
 (use-package gptel
   :ensure t
+  :defer t                              ; loads on first M-x gptel / gptel-send
   :config
   ;; (setq gptel-api-key pvik-openai-token)
   ;; OpenRouter offers an OpenAI compatible API
