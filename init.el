@@ -26,14 +26,23 @@
 ;; for key bindings
 (pvik-keys-minor-mode 1)
 
+;; Kill ring <-> system clipboard, in GUI and terminal frames
+(require 'pvik-clipboard)
+
 ;; Minimal UI (menu, tool and scroll bars are disabled in early-init.el)
 (tooltip-mode -1)
+
+;; Mouse in terminal frames too: click, drag to select, wheel to scroll.
+;; Emacs 31 turns it on by itself only in some terminals; this covers the
+;; rest (Ghostty, Terminal.app, tmux...). The terminal's own selection then
+;; needs Shift-drag (Option-drag in iTerm2); M-w copies Emacs's selection
+;; to the clipboard.
+(xterm-mouse-mode 1)
 
 (setq-default
  inhibit-startup-screen t
  initial-scratch-message ";;-*- lexical-binding: t -*-\n\n;; Happy Hacking!!\n\n;; C-c o n : Open Notes\n;; C-c o w : Work Notes\n;; C-c o p : Project Notes\n\n;; -----\n"
  left-margin-width 1 right-margin-width 1     ; Add left and right margins
- select-enable-clipboard t       ; Merge system's and Emacs' clipboard
  cursor-type '(bar . 2)          ; set cursor type to bar
  line-spacing pvik-line-spacing  ; line spacing - in private.el
  word-wrap t)
@@ -130,6 +139,15 @@
 ;;;
 
 (set-default-coding-systems 'utf-8)
+
+;; Terminal frames take their encoding from the locale. Without a UTF-8
+;; one (LANG=C, or macOS Terminal with "Set locale environment variables
+;; on startup" off) non-ASCII text and the mode-line icons show up as
+;; \uXXXX escapes.
+(add-hook 'tty-setup-hook
+          (lambda ()
+            (set-terminal-coding-system 'utf-8-unix)
+            (set-keyboard-coding-system 'utf-8-unix)))
 
 ;;;
 ;; Navigation
@@ -373,6 +391,12 @@
 
 ;; Desktop - restored automatically once init finishes
 (setq desktop-path '("~/.emacs.d/cache/"))
+;; A second Emacs (say emacs -nw for a commit message while the GUI one is
+;; open) leaves the desktop to the Emacs using it: no "desktop file in use"
+;; question at startup and no "Save desktop?" on exit. A lock left by an
+;; Emacs that crashed doesn't count.
+(setq desktop-load-locked-desktop 'check-pid)
+(add-hook 'desktop-not-loaded-hook (lambda () (desktop-save-mode 0)))
 (desktop-save-mode 1)
 
 ;; Theme

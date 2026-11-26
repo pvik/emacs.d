@@ -8,8 +8,13 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;
 ;; keybinding management
 (define-key smartparens-mode-map (kbd "M-(") 'sp-wrap-round)
-(define-key smartparens-mode-map (kbd "M-[") 'sp-wrap-square)
 (define-key smartparens-mode-map (kbd "M-{") 'sp-wrap-curly)
+;; M-[ only in GUI frames. A terminal sends M-[ (ESC [) as the start of
+;; the codes for Delete, PgUp/PgDn, F5-F12, C-/M-/S-arrows, mouse and focus
+;; events and pastes; bound there, Delete would insert "[3~" and so on.
+(define-key smartparens-mode-map (kbd "M-[")
+  `(menu-item "" sp-wrap-square
+              :filter ,(lambda (command) (when (display-graphic-p) command))))
 
 (define-key smartparens-mode-map (kbd "C-M-f") 'sp-forward-sexp)
 (define-key smartparens-mode-map (kbd "C-M-b") 'sp-backward-sexp)
