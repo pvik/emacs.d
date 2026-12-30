@@ -80,7 +80,27 @@
                          ("melpa-stable" . "https://stable.melpa.org/packages/")
                          ("elpa" . "https://elpa.gnu.org/packages/")))
 
+;; Pin here, not with use-package's `:pin': that calls `package-initialize',
+;; which reads every package description and archive list on each startup.
+(setq package-pinned-packages '((projectile . "melpa-stable")))
+
 (require 'use-package)
+
+;; Installing a package normally rebuilds the quickstart file right away, once
+;; per package, and calls `package-initialize' again (which warns during
+;; startup). Instead, let installs delete the outdated file and rebuild it
+;; once, after startup.
+(defun pvik-ensure-package (name args state &optional no-refresh)
+  "Like `use-package-ensure-elpa', but don't rebuild quickstart on install.
+NAME, ARGS, STATE and NO-REFRESH are passed on unchanged."
+  (let ((package-quickstart nil))
+    (use-package-ensure-elpa name args state no-refresh)))
+(setq use-package-ensure-function #'pvik-ensure-package)
+
+(add-hook 'emacs-startup-hook
+          (lambda ()
+            (unless (file-exists-p package-quickstart-file)
+              (package-quickstart-refresh))))
 
 ;; Copy PATH etc. from the login shell. A daemon (systemd, launchd, a WM
 ;; autostart) or a GUI Emacs started from a launcher/Dock doesn't inherit
@@ -168,7 +188,6 @@
 
 (use-package projectile
   :ensure t
-  :pin melpa-stable
   :init
   (projectile-mode +1)
   :bind (:map projectile-mode-map
